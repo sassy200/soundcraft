@@ -24,13 +24,25 @@ jobs:
 
       - name: Build SoundCraft Web/Wasm bundle
         run: |
-          mkdir -p ios/WebBundle
-          if [ -f "apps/soundcraft-web/index.html" ]; then
-            trunk build apps/soundcraft-web/index.html --release --dist ../../ios/WebBundle
-          elif [ -f "apps/soundcraft-web/Trunk.toml" ]; then
-            cd apps/soundcraft-web && trunk build --release --dist ../../ios/WebBundle
+          DIST_DIR="$GITHUB_WORKSPACE/ios/WebBundle"
+          mkdir -p "$DIST_DIR"
+
+          TRUNK_FILE=$(find . -maxdepth 4 -name "Trunk.toml" | head -n 1)
+          INDEX_FILE=$(find . -maxdepth 4 -name "index.html" | head -n 1)
+
+          if [ -n "$TRUNK_FILE" ]; then
+            APP_DIR=$(dirname "$TRUNK_FILE")
+            echo "Found Trunk.toml in $APP_DIR"
+            cd "$APP_DIR"
+            trunk build --release --dist "$DIST_DIR"
+          elif [ -n "$INDEX_FILE" ]; then
+            APP_DIR=$(dirname "$INDEX_FILE")
+            echo "Found index.html in $APP_DIR"
+            cd "$APP_DIR"
+            trunk build index.html --release --dist "$DIST_DIR"
           else
-            find . -maxdepth 3 -name "Trunk.toml" -o -name "index.html"
+            echo "Could not find Trunk.toml or index.html. Repo structure:"
+            find . -maxdepth 3 -not -path '*/.*'
             exit 1
           fi
 
