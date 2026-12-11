@@ -1,0 +1,23 @@
+name: SoundCraft
+options:
+  bundleIdPrefix: com.soundcraft
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  SoundCraft:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: AppDelegate.swift
+      - path: ViewController.swift
+      - path: WebBundle
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.soundcraft.ipad
+        INFOPLIST_FILE: Info.plist
+        TARGETED_DEVICE_FAMILY: "2" # 2 = iPad only
+        SUPPORTS_MACCATALYST: NO
+        SWIFT_VERSION: "5.0"
