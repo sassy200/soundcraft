@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: macos-26-intel
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
@@ -20,19 +20,18 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install trunk xcodegen wasm-pack
+          brew install trunk xcodegen
 
       - name: Build SoundCraft Web/Wasm bundle
         run: |
           mkdir -p ios/WebBundle
-          if [ -f "Trunk.toml" ]; then
-            trunk build --release --dist ios/WebBundle
-          elif [ -f "package.json" ]; then
-            npm install && npm run build
-            cp -r dist/* ios/WebBundle/
+          if [ -f "apps/soundcraft-web/index.html" ]; then
+            trunk build apps/soundcraft-web/index.html --release --dist ../../ios/WebBundle
+          elif [ -f "apps/soundcraft-web/Trunk.toml" ]; then
+            cd apps/soundcraft-web && trunk build --release --dist ../../ios/WebBundle
           else
-            wasm-pack build --target web --out-dir ios/WebBundle/pkg
-            cp -r index.html static/* ios/WebBundle/ 2>/dev/null || true
+            find . -maxdepth 3 -name "Trunk.toml" -o -name "index.html"
+            exit 1
           fi
 
       - name: Generate Xcode Project
