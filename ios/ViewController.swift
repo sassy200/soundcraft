@@ -1,5 +1,60 @@
 import UIKit
 import WebKit
+import UniformTypeIdentifiers
+
+class LocalBundleSchemeHandler: NSObject, WKURLSchemeHandler {
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url else { return }
+        var path = url.path
+        if path.isEmpty || path == "/" {
+            path = "/index.html"
+        }
+
+        let relativePath = String(path.dropFirst())
+        guard let bundleRoot = Bundle.main.url(forResource: "WebBundle", withExtension: nil) else {
+            urlSchemeTask.didFailWithError(NSError(domain: "LocalBundle", code: 404))
+            return
+        }
+
+        let fileURL = bundleRoot.appendingPathComponent(relativePath)
+        guard let data = try? Data(contentsOf: fileURL) else {
+            urlSchemeTask.didFailWithError(NSError(domain: "LocalBundle", code: 404))
+            return
+        }
+
+        let ext = fileURL.pathExtension.lowercased()
+        let mimeType: String
+        switch ext {
+        case "wasm": mimeType = "application/wasm"
+        case "js": mimeType = "application/javascript"
+        case "html": mimeType = "text/html"
+        case "css": mimeType = "text/css"
+        case "json": mimeType = "application/json"
+        case "svg": mimeType = "image/svg+xml"
+        case "png": mimeType = "image/png"
+        case "woff2": mimeType = "font/woff2"
+        default: mimeType = "application/octet-stream"
+        }
+
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: [
+                "Content-Type": mimeType,
+                "Content-Length": "\(data.count)",
+                "Cross-Origin-Opener-Policy": "same-origin",
+                "Cross-Origin-Embedder-Policy": "require-corp"
+            ]
+        )!
+
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(data)
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+}
 
 class ViewController: UIViewController, WKUIDelegate {
     private var webView: WKWebView!
@@ -11,9 +66,8 @@ class ViewController: UIViewController, WKUIDelegate {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        config.setURLSchemeHandler(LocalBundleSchemeHandler(), forURLScheme: "soundcraft")
 
-        // Force crisp desktop viewport scaling for mouse + keyboard use
         let viewportScript = """
         var meta = document.createElement('meta');
         meta.name = 'viewport';
@@ -30,8 +84,8 @@ class ViewController: UIViewController, WKUIDelegate {
         webView.scrollView.bounces = false
         view.addSubview(webView)
 
-        if let indexURL = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "WebBundle") {
-            webView.loadFileURL(indexURL, allowingReadAccessTo: indexURL.deletingLastPathComponent())
+        if let startURL = URL(string: "soundcraft://localhost/index.html") {
+            webView.load(URLRequest(url: startURL))
         }
     }
 
